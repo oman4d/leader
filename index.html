@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>لوحة نقاط الصفوف | خمس فصول × 40 طالب + دائرة التحدي</title>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root{
+      --bg:#0b1e3a; --bg2:#112a52; --accent:#1e3a8a; --text:#f2f6ff; --muted:#9fb3d1;
+      --gold:#f5c518; --silver:#c0c7d1; --bronze:#d29b6e; --shadow:0 10px 25px rgba(0,0,0,.25);
+      --leftPane:rgba(17,42,82,0.9); --overlay:rgba(9,23,52,0.8); --overlayDark:rgba(9,23,52,0.9);
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:'Tajawal',system-ui}
+    .container{max-width:1280px;margin:0 auto;padding:18px;display:grid;grid-template-columns:220px 1fr;gap:16px;align-items:start}
+    aside.magic{position:sticky;top:12px;height:calc(100vh - 24px);background:var(--leftPane);
+      border:1px solid #1b3769;border-radius:14px;padding:14px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:10px}
+    .magic h3{margin:0 0 8px;font-size:16px;display:flex;align-items:center;gap:8px}
+    .magic .toolbtn{width:100%;padding:12px;border-radius:10px;border:1px solid #1b3769;background:#0f284d;color:var(--text);font-weight:700;cursor:pointer;text-align:right}
+    .magic .toolbtn:hover{background:#173365}
+    .magic .hint{font-size:12px;color:var(--muted);margin-top:auto;opacity:.85}
+    .main{display:flex;flex-direction:column;gap:14px}
+    header{text-align:center;padding:12px 16px;background:var(--bg2);box-shadow:var(--shadow);border-radius:16px}
+    header h1{margin:4px 0;font-size:22px}
+    .motto{font-size:16px;font-weight:600;color:var(--gold);margin-top:6px}
+    .tabs{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:10px}
+    .tab{padding:8px 14px;border-radius:10px;background:#0f284d;color:var(--text);border:1px solid #1b3769;cursor:pointer;transition:.2s}
+    .tab.active{background:var(--accent)}
+    .controls{text-align:center;margin:10px 0}
+    .btn,.file-label{padding:8px 12px;border-radius:8px;border:1px solid #1b3769;background:#0f284d;color:var(--text);cursor:pointer;margin:2px}
+    input[type=file]{display:none}
+    .section-title{text-align:center;font-size:24px;color:var(--gold);font-weight:700}
+    .top3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+    .podium{background:linear-gradient(180deg,#0f2447,#0c1f3d);border:2px solid transparent;border-radius:16px;padding:14px;display:flex;align-items:center;gap:12px;box-shadow:var(--shadow);position:relative}
+    .avatar{width:52px;height:52px;border-radius:12px;overflow:hidden;border:1px solid #244a84}
+    .avatar img{width:100%;height:100%;object-fit:cover}
+    .podium .info{display:flex;flex-direction:column;gap:2px}
+    .podium.gold{border-color:var(--gold);box-shadow:0 0 15px 4px rgba(245,197,24,.8);animation:pulseGold 2s infinite ease-in-out}
+    .podium.silver{border-color:var(--silver);box-shadow:0 0 10px 2px rgba(192,199,209,.6)}
+    .podium.bronze{border-color:var(--bronze);box-shadow:0 0 10px 2px rgba(210,155,110,.6)}
+    @keyframes pulseGold{0%{box-shadow:0 0 10px 3px rgba(245,197,24,.6)}50%{box-shadow:0 0 20px 6px rgba(245,197,24,.9)}100%{box-shadow:0 0 10px 3px rgba(245,197,24,.6)}}
+    .trophy-icon{font-size:1.3em;margin-left:6px}
+    .rank-label{font-size:14px;opacity:.9;margin-bottom:2px}
+    .list{background:#0e213f;border:1px solid #1b3769;border-radius:16px;overflow:hidden;box-shadow:var(--shadow)}
+    .row{display:grid;grid-template-columns:60px 1fr 110px 120px;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid #16325f}
+    .row.header{background:#10244a;color:var(--muted);font-weight:700}
+    .mini{padding:6px 8px;border-radius:8px;border:1px solid #1b3769;background:#123261;color:#d9e6ff;cursor:pointer;font-weight:800;margin:1px}
+    .mini.add{border-color:rgba(46,204,113,.4)}
+    .mini.sub{border-color:rgba(231,76,60,.4)}
+    .name-with-medals{display:flex;align-items:center;gap:8px}
+    .medals{color:#ffd54a;font-size:18px;letter-spacing:1px}
+    footer{text-align:center;color:#7c93b8;font-size:12px;opacity:.6}
+
+    /* ====== العجلة (Overlay) ====== */
+    .overlay{position:fixed;inset:0;background:var(--overlay);display:none;align-items:center;justify-content:center;z-index:50}
+    .overlay.open{display:flex}
+    .wheel-wrap{position:relative;display:flex;flex-direction:row;align-items:center;gap:26px}
+    .wheel-left{display:flex;flex-direction:column;align-items:center;gap:10px}
+    .wheel-canvas{width:60vw;height:60vw;max-width:720px;max-height:720px;background:transparent}
+    .wheel-pointer{position:absolute;top:50%;right:-28px;transform:translateY(-50%) rotate(90deg);width:0;height:0;
+      border-top:14px solid transparent;border-bottom:14px solid transparent;border-left:26px solid var(--gold);
+      filter:drop-shadow(0 2px 4px rgba(0,0,0,.4))}
+    .wheel-controls{display:flex;gap:8px;justify-content:center}
+    .wheelbtn{padding:10px 14px;border-radius:10px;border:1px solid #1b3769;background:#0f284d;color:var(--text);font-weight:700;cursor:pointer}
+    .winner-box{min-width:260px;max-width:360px}
+    .winner-name{font-size:28px;font-weight:800;color:var(--gold);opacity:0;animation:none}
+    @keyframes fadeBlink{0%{opacity:0}50%{opacity:1}100%{opacity:.85}}
+
+    /* ====== المؤقت (Overlay) ====== */
+    .overlay-dark{position:fixed;inset:0;background:var(--overlayDark);display:none;align-items:center;justify-content:center;z-index:55}
+    .overlay-dark.open{display:flex}
+    .timer-wrap{display:flex;flex-direction:column;align-items:center;gap:14px}
+    .timer-face{position:relative;width:360px;height:360px}
+    .timer-text{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+      font-size:46px;font-weight:800;color:var(--gold);text-shadow:0 2px 8px rgba(0,0,0,.3)}
+    .timer-controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+    .tbtn{padding:10px 14px;border-radius:10px;border:1px solid #1b3769;background:#0f284d;color:var(--text);font-weight:700;cursor:pointer}
+    .tbtn:hover{background:#173365}
+    .preset{background:#123261}
+
+    /* ====== دائرة التحدي (Overlay) ====== */
+    .challenge{position:fixed;inset:0;background:var(--overlayDark);display:none;align-items:center;justify-content:center;z-index:60}
+    .challenge.open{display:flex}
+    .challenge-card{width:min(1200px,95vw);background:#0f2547;border:2px solid var(--gold);border-radius:16px;padding:16px;box-shadow:0 0 22px rgba(245,197,24,.4)}
+    .challenge-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+    .challenge-title{font-size:22px;font-weight:800;color:var(--gold)}
+    .challenge-ctrls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    .sel, .ctrl{padding:8px 10px;border-radius:10px;border:1px solid #1b3769;background:#0f284d;color:var(--text)}
+    .ctrlbtn{padding:8px 12px;border-radius:10px;border:1px solid #1b3769;background:#123261;color:#d9e6ff;cursor:pointer;font-weight:700}
+    .ctrlbtn:hover{background:#173365}
+    .race{position:relative;height:260px;background:linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.02));border-radius:12px;overflow:hidden;margin:10px 0}
+    /* المسار: خط مستقيم ذهبي */
+    .race-line{position:absolute;left:6%;right:10%;top:50%;height:4px;background:linear-gradient(90deg,#b58a14,#f5c518,#b58a14);box-shadow:0 0 12px rgba(245,197,24,.8);transform:translateY(-50%)}
+    /* نقاط المراحل (5) */
+    .checkpoint{position:absolute;top:50%;width:18px;height:18px;border-radius:50%;background:#f5c518;box-shadow:0 0 10px rgba(245,197,24,.9),0 0 20px rgba(245,197,24,.5);transform:translate(-50%,-50%)}
+    .cp1{left:10%}.cp2{left:30%}.cp3{left:50%}.cp4{left:70%}.cp5{left:90%}
+    .finish-flag{position:absolute;top:50%;right:6%;transform:translateY(-70%);width:28px;height:18px;background:
+      linear-gradient(45deg,#fff 25%,#000 25%,#000 50%,#fff 50%,#fff 75%,#000 75%);
+      background-size:12px 12px;border:2px solid rgba(255,255,255,.6);box-shadow:0 0 10px rgba(0,0,0,.4)}
+    /* أفاتار المتسابق */
+    .runner{position:absolute;top:52%;left:6%;transform:translate(-50%,-50%);width:68px;height:68px;border-radius:50%;overflow:hidden;border:3px solid #f5c518;box-shadow:0 0 14px rgba(245,197,24,.7);transition: left .7s ease-out}
+    .runner img{width:100%;height:100%;object-fit:cover}
+    .runner-name{position:absolute;top:calc(50% + 48px);transform:translate(-50%,0);left:6%;color:#fff;font-size:14px;text-shadow:0 1px 2px #000}
+    .runner2{top:70%}.name2{top:calc(70% + 48px)}
+    .race-panel{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+    .win-popup{position:absolute;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;text-align:center}
+    .win-popup.open{display:flex}
+    .win-box{background:#10244a;border:2px solid var(--gold);padding:18px;border-radius:14px;box-shadow:0 0 20px rgba(245,197,24,.5)}
+    .win-box h3{margin:6px 0 10px;color:var(--gold)}
+    .stars{color:#ffd54a;font-size:20px;margin-right:6px}
+
+    /* صغائر */
+    .hide{display:none!important}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- الشريط الجانبي -->
+    <aside class="magic">
+      <h3>🪄 أدوات سحرية</h3>
+      <button id="openWheel" class="toolbtn">🎡 العجلة العشوائية</button>
+      <button id="openTimer" class="toolbtn">⏳ المؤقت السحري</button>
+      <button id="openChallenge" class="toolbtn">🟡 دائرة التحدي</button>
+      <div class="hint">سيتم إضافة أدوات أخرى هنا لاحقًا.</div>
+    </aside>
+
+    <!-- المحتوى الرئيسي -->
+    <div class="main">
+      <header>
+        <h1>لوحة نقاط الصف – خمس فصول</h1>
+        <div class="motto">✨ كل نقطة تفتح بابًا جديدًا للتميز! ✨</div>
+        <div class="tabs" id="tabs"></div>
+        <div class="controls">
+          <label class="file-label" for="excelInput">📂 استيراد بيانات من Excel</label>
+          <input id="excelInput" type="file" accept=".xlsx,.xls">
+          <button class="btn" id="resetBtn">إعادة ضبط النقاط</button>
+        </div>
+      </header>
+
+      <div class="section-title">🏆 عباقرة الصف 🏆</div>
+      <section class="top3" id="top3"></section>
+
+      <section class="list" id="list">
+        <div class="row header"><div>الصورة</div><div>اسم الطالب</div><div>النقاط</div><div>تحكم</div></div>
+        <div id="rows"></div>
+      </section>
+
+      <footer>تطوير أ. يحيى الكشري</footer>
+    </div>
+  </div>
+
+  <!-- نافذة العجلة -->
+  <div id="wheelOverlay" class="overlay" role="dialog" aria-modal="true">
+    <div class="wheel-wrap">
+      <div class="wheel-left">
+        <canvas id="wheel" class="wheel-canvas" width="800" height="800"></canvas>
+        <div class="wheel-controls">
+          <button id="spinBtn" class="wheelbtn">▶️ بدء الدوران</button>
+          <button id="plus1" class="wheelbtn" disabled>+1</button>
+          <button id="plus5" class="wheelbtn" disabled>+5</button>
+          <button id="minus1" class="wheelbtn" disabled>-1</button>
+          <button id="closeWheel" class="wheelbtn">✖ إغلاق</button>
+        </div>
+      </div>
+      <div class="wheel-pointer"></div>
+      <div class="winner-box">
+        <div id="winner" class="winner-name"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة المؤقت -->
+  <div id="timerOverlay" class="overlay-dark" role="dialog" aria-modal="true">
+    <div class="timer-wrap">
+      <div class="timer-face">
+        <svg id="timerSVG" width="360" height="360" viewBox="0 0 360 360">
+          <circle cx="180" cy="180" r="150" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="18"/>
+          <defs>
+            <linearGradient id="goldGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#f5c518"/>
+              <stop offset="100%" stop-color="#d39b2d"/>
+            </linearGradient>
+          </defs>
+          <circle id="timerProgress" cx="180" cy="180" r="150" fill="none" stroke="url(#goldGrad)" stroke-width="18"
+                  stroke-linecap="round" transform="rotate(-90 180 180)"/>
+        </svg>
+        <div id="timerText" class="timer-text">00:30</div>
+      </div>
+
+      <div class="timer-controls" style="margin-top:6px">
+        <button class="tbtn preset" data-sec="30">30 ثانية</button>
+        <button class="tbtn preset" data-sec="60">1 دقيقة</button>
+        <button class="tbtn preset" data-sec="300">5 دقائق</button>
+      </div>
+      <div class="timer-controls">
+        <button id="timerStart" class="tbtn">▶️ بدء</button>
+        <button id="timerStop" class="tbtn">⏹️ إيقاف / إعادة ضبط</button>
+        <button id="timerClose" class="tbtn">✖ إغلاق</button>
+      </div>
+
+      <div id="timerDone" style="height:26px;font-weight:800;color:var(--gold)"></div>
+    </div>
+  </div>
+
+  <!-- نافذة دائرة التحدي -->
+  <div id="challengeOverlay" class="challenge" role="dialog" aria-modal="true">
+    <div class="challenge-card">
+      <div class="challenge-head">
+        <div class="challenge-title">🟡 دائرة التحدي</div>
+        <div class="challenge-ctrls">
+          <label>الوضع:
+            <select id="modeSelect" class="sel">
+              <option value="single">فردي</option>
+              <option value="dual" selected>ثنائي</option>
+            </select>
+          </label>
+          <label>المدة:
+            <select id="timeSelect" class="sel">
+              <option value="60">1 دقيقة</option>
+              <option value="120" selected>2 دقيقة</option>
+              <option value="180">3 دقائق</option>
+            </select>
+          </label>
+          <label>عدد الأسئلة:
+            <select id="questionSelect" class="sel">
+              <option value="5" selected>5</option>
+              <option value="3">3</option>
+              <option value="7">7</option>
+            </select>
+          </label>
+          <button id="startChallenge" class="ctrlbtn">▶️ ابدأ</button>
+          <button id="closeChallenge" class="ctrlbtn">✖ إغلاق</button>
+        </div>
+      </div>
+
+      <div class="challenge-ctrls" style="margin-bottom:8px">
+        <label>المتسابق 1:
+          <select id="p1Select" class="sel"></select>
+        </label>
+        <label id="p2Wrap">المتسابق 2:
+          <select id="p2Select" class="sel"></select>
+        </label>
+      </div>
+
+      <div class="race" id="race">
+        <div class="race-line"></div>
+        <div class="checkpoint cp1"></div>
+        <div class="checkpoint cp2"></div>
+        <div class="checkpoint cp3"></div>
+        <div class="checkpoint cp4"></div>
+        <div class="checkpoint cp5"></div>
+        <div class="finish-flag"></div>
+
+        <div id="runner1" class="runner" style="display:none"><img id="runner1Img" src=""><!-- avatar --></div>
+        <div id="runner2" class="runner runner2" style="display:none"><img id="runner2Img" src=""></div>
+        <div id="name1" class="runner-name"></div>
+        <div id="name2" class="runner-name name2"></div>
+
+        <div class="win-popup" id="winPopup">
+          <div class="win-box">
+            <h3>🎉 الفائز: <span id="winnerName"></span> ⭐</h3>
+            <div>تمت إضافة وسام ⭐ بجانب الاسم في اللوحة الرئيسية</div>
+            <div class="race-panel" style="margin-top:12px">
+              <button class="ctrlbtn" id="newChallenge">🔁 تحدٍ جديد</button>
+              <button class="ctrlbtn" id="endChallenge">تم</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="race-panel">
+        <button id="p1Plus" class="ctrlbtn">✅ +1 للمتسابق 1</button>
+        <button id="p2Plus" class="ctrlbtn">✅ +1 للمتسابق 2</button>
+        <div class="ctrl" id="challengeTimer" style="font-weight:800;color:var(--gold)">00:00</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ========= بيانات أساسية + تخزين ========= */
+    const CLASSES = ["التاسع/1","التاسع/2","التاسع/3","التاسع/4","التاسع/5"];
+    const STORAGE_KEY = 'leaderboardData_full_final_wheel_timer';
+    const DEFAULT_AVATAR =
+      `data:image/svg+xml;base64,${btoa(
+        `<svg xmlns='http://www.w3.org/2000/svg' width='256' height='256'>
+           <rect width='100%' height='100%' rx='28' fill='#1e3a8a'/>
+           <circle cx='128' cy='108' r='44' fill='#f2f6ff' fill-opacity='0.9'/>
+           <rect x='56' y='156' width='144' height='60' rx='22' fill='#f2f6ff' fill-opacity='0.9'/>
+         </svg>`
+      )}`;
+
+    function makeDefaultData(){
+      const data={};
+      CLASSES.forEach(cls=>{
+        data[cls]=Array.from({length:40},(_,i)=>({
+          id:`${cls}-${i+1}`,
+          name:`طالب ${i+1}`,
+          points:0,
+          medals:0,              // ⭐ جديد
+          image:DEFAULT_AVATAR
+        }));
+      });
+      return data;
+    }
+    function normalizeData(db){
+      // تأكد من وجود medals لكل طالب (للتوافق الرجعي)
+      Object.values(db).forEach(list=>{
+        list.forEach(s=>{
+          if(typeof s.medals!=='number') s.medals=0;
+          if(!s.image) s.image=DEFAULT_AVATAR;
+        });
+      });
+      return db;
+    }
+    function loadData(){
+      try{
+        const raw=localStorage.getItem(STORAGE_KEY);
+        if(raw){ return normalizeData(JSON.parse(raw)); }
+      }catch(e){}
+      return makeDefaultData();
+    }
+    function saveData(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(DB)); }
+
+    let DB = loadData();
+    let currentClass = CLASSES[0];
+
+    /* ========= تبويبات الفصول ========= */
+    const tabs = document.getElementById('tabs');
+    function renderTabs(){
+      tabs.innerHTML='';
+      CLASSES.forEach(cls=>{
+        const b=document.createElement('button');
+        b.className='tab'+(cls===currentClass?' active':'');
+        b.textContent=cls;
+        b.onclick=()=>{ currentClass=cls; renderAll(); };
+        tabs.appendChild(b);
+      });
+    }
+
+    /* ========= مساعدة ========= */
+    function sortedByPoints(arr){
+      return [...arr].sort((a,b)=> b.points - a.points || a.name.localeCompare(b.name,'ar'));
+    }
+    function medalsToStars(n){ return n>0 ? ' ' + '⭐'.repeat(Math.min(n,20)) : ''; }
+
+    /* ========= عرض التوب 3 ========= */
+    function renderTop3(list){
+      const top3=document.getElementById('top3'); top3.innerHTML='';
+      const ranks=[
+        {cls:'gold',label:'المركز الأول',icon:'<span class="trophy-icon" style="color:var(--gold)">🏆</span>'},
+        {cls:'silver',label:'المركز الثاني',icon:'<span class="trophy-icon" style="color:var(--silver)">🥈</span>'},
+        {cls:'bronze',label:'المركز الثالث',icon:'<span class="trophy-icon" style="color:var(--bronze)">🥉</span>'}
+      ];
+      const top=list.slice(0,3);
+      ranks.forEach((r,idx)=>{
+        const s=top[idx]||{name:'—',points:0,image:DEFAULT_AVATAR,id:null,medals:0};
+        const card=document.createElement('div');
+        card.className=`podium ${r.cls}`;
+        card.innerHTML=
+          `<div class="avatar"><img src="${s.image}"></div>
+           <div class="info">
+             <div class="rank-label" style="color:var(--${r.cls})">${r.label}</div>
+             <div>${r.icon} ${s.name} <span class="medals">${medalsToStars(s.medals)}</span></div>
+             <div>${s.points} نقطة</div>
+           </div>`;
+        top3.appendChild(card);
+      });
+    }
+
+    /* ========= قائمة الطلاب (ثابتة العرض) ========= */
+    function changePoints(studentId,delta){
+      const arr=DB[currentClass];
+      const idx=arr.findIndex(s=>s.id===studentId);
+      if(idx>-1){
+        arr[idx].points=Math.max(0,(arr[idx].points||0)+delta);
+        saveData();
+        renderAll();
+      }
+    }
+    function renderList(){
+      const rows=document.getElementById('rows'); rows.innerHTML='';
+      const sorted=sortedByPoints(DB[currentClass]); // للتوب 3 فقط
+      renderTop3(sorted);
+      const originalOrder=DB[currentClass]; // العرض ثابت حسب الإدخال
+      originalOrder.forEach(s=>{
+        const r=document.createElement('div');
+        r.className='row';
+        r.innerHTML=
+          `<div class="avatar"><img src="${s.image}"></div>
+           <div class="name-with-medals"><span>${s.name}</span><span class="medals">${medalsToStars(s.medals)}</span></div>
+           <div>${s.points}</div>
+           <div>
+             <button class="mini add" data-id="${s.id}" data-delta="1">+1</button>
+             <button class="mini add" data-id="${s.id}" data-delta="5">+5</button>
+             <button class="mini sub" data-id="${s.id}" data-delta="-1">-1</button>
+           </div>`;
+        rows.appendChild(r);
+      });
+      rows.querySelectorAll('button').forEach(btn=>{
+        btn.addEventListener('click',e=>{
+          const id=e.currentTarget.getAttribute('data-id');
+          const d=parseInt(e.currentTarget.getAttribute('data-delta'));
+          changePoints(id,d);
+        });
+      });
+    }
+    function renderAll(){ renderTabs(); renderList(); }
+    renderAll();
+
+    /* ========= استيراد الإكسل ========= */
+    const excelInput=document.getElementById('excelInput');
+    excelInput.addEventListener('change',handleExcel);
+    function handleExcel(evt){
+      const file=evt.target.files[0]; if(!file) return;
+      const reader=new FileReader();
+      reader.onload=e=>{
+        const data=new Uint8Array(e.target.result);
+        const wb=XLSX.read(data,{type:'array'});
+        const ws=wb.Sheets[wb.SheetNames[0]];
+        const rows=XLSX.utils.sheet_to_json(ws,{defval:''});
+        const fresh=makeDefaultData();
+        rows.forEach(row=>{
+          const cls=String(row.Class||'').trim();
+          const name=String(row.Name||'').trim();
+          const pts=Number(row.Points||0);
+          const img=String(row.ImageURL||'').trim();
+          if(CLASSES.includes(cls) && name){
+            const list=fresh[cls];
+            const emptyIndex=list.findIndex(s=>s.name.startsWith('طالب '));
+            const idx=emptyIndex>=0?emptyIndex:list.length;
+            const id=`${cls}-${idx+1}`;
+            const item={id,name,points:isFinite(pts)?pts:0,image:img||DEFAULT_AVATAR,medals:0};
+            if(emptyIndex>=0){ list[emptyIndex]=item; } else { list.push(item); }
+          }
+        });
+        DB=fresh; saveData(); renderAll();
+        alert('✅ تم استيراد البيانات بنجاح');
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    document.getElementById('resetBtn').addEventListener('click',()=>{
+      if(confirm('هل تريد إعادة ضبط النقاط؟')){
+        const data=loadData(); Object.keys(data).forEach(cls=>data[cls].forEach(s=>s.points=0));
+        DB=data; saveData(); renderAll();
+      }
+    });
+
+    /* ========= العجلة السحرية ========= */
+    const overlay = document.getElementById('wheelOverlay');
+    const openWheelBtn = document.getElementById('openWheel');
+    const closeWheelBtn = document.getElementById('closeWheel');
+    const spinBtn = document.getElementById('spinBtn');
+    const plus1 = document.getElementById('plus1');
+    const plus5 = document.getElementById('plus5');
+    const minus1 = document.getElementById('minus1');
+
+    const wheelCanvas = document.getElementById('wheel');
+    const ctx = wheelCanvas.getContext('2d');
+    const winnerEl = document.getElementById('winner');
+
+    let wheelNames = []; let angle = 0; let spinning = false; let angularVelocity = 0; let friction = 0;
+    function getCurrentNames(){ return DB[currentClass].map(s=>({id:s.id,name:s.name})); }
+
+    function openWheel(){
+      wheelNames=getCurrentNames();
+      winnerEl.textContent=''; winnerEl.style.animation='none'; winnerEl.style.opacity=0;
+      plus1.disabled=plus5.disabled=minus1.disabled=true;
+      overlay.classList.add('open');
+      angle=0; drawWheel();
+    }
+    function closeWheel(){
+      overlay.classList.remove('open');
+      stopSpinNoise();
+    }
+    openWheelBtn.addEventListener('click', openWheel);
+    closeWheelBtn.addEventListener('click', closeWheel);
+
+    function drawWheel(){
+      const {width,height}=wheelCanvas;
+      const cx=width/2, cy=height/2;
+      const r=Math.min(cx,cy)-10;
+      ctx.clearRect(0,0,width,height);
+      const n=wheelNames.length||1;
+      const arc=2*Math.PI/n;
+
+      for(let i=0;i<n;i++){
+        const start=angle+i*arc, end=start+arc;
+        const grd=ctx.createLinearGradient(cx, cy-r, cx, cy+r);
+        const t=i/n;
+        const dark=`hsl(218,60%,${20+t*10}%)`;
+        const light=`hsl(218,70%,${38+t*12}%)`;
+        grd.addColorStop(0,dark); grd.addColorStop(1,light);
+        ctx.beginPath(); ctx.moveTo(cx,cy); ctx.arc(cx,cy,r,start,end); ctx.closePath();
+        ctx.fillStyle=grd; ctx.fill();
+        ctx.strokeStyle='rgba(255,255,255,0.08)'; ctx.lineWidth=2; ctx.stroke();
+
+        ctx.save(); ctx.translate(cx,cy); ctx.rotate(start+arc/2);
+        ctx.textAlign='right'; ctx.fillStyle='#fff'; ctx.font='bold 18px Tajawal';
+        ctx.fillText(wheelNames[i].name, r-14, 6);
+        ctx.restore();
+      }
+      ctx.beginPath(); ctx.arc(cx,cy,r,0,2*Math.PI);
+      ctx.lineWidth=6; ctx.strokeStyle='rgba(255,255,255,0.15)'; ctx.stroke();
+    }
+
+    function animate(){
+      if(!spinning) return;
+      angle += angularVelocity;
+      angularVelocity *= (1 - friction);
+      drawWheel();
+      if(angularVelocity < 0.002){
+        spinning=false; angularVelocity=0; drawWheel();
+        selectWinner(); stopSpinNoise(); playDing(); return;
+      }
+      requestAnimationFrame(animate);
+    }
+
+    function selectWinner(){
+      const n=wheelNames.length; if(n===0) return;
+      const arc=2*Math.PI/n;
+      let a=(-angle)%(2*Math.PI); if(a<0) a+=2*Math.PI;
+      const index=Math.floor((a + arc/2) / arc) % n;
+      const chosen=wheelNames[index];
+      winnerEl.textContent=`🎯 ${chosen.name}`;
+      winnerEl.style.animation='fadeBlink 1s ease';
+      winnerEl.style.opacity=.85;
+
+      plus1.disabled=plus5.disabled=minus1.disabled=false;
+      plus1.onclick=()=> changePoints(chosen.id,1);
+      plus5.onclick=()=> changePoints(chosen.id,5);
+      minus1.onclick=()=> changePoints(chosen.id,-1);
+    }
+
+    // صوت العجلة
+    let audioCtx=null, spinNoiseSrc=null, spinGain=null;
+    function ensureAudio(){ if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }
+    function createNoiseBuffer(){
+      const length=2*44100; const buffer=audioCtx.createBuffer(1,length,44100);
+      const data=buffer.getChannelData(0);
+      for(let i=0;i<length;i++){ data[i]=(Math.random()*2-1)*0.4; }
+      return buffer;
+    }
+    function playSpinNoise(){
+      ensureAudio(); stopSpinNoise();
+      const buf=createNoiseBuffer();
+      spinNoiseSrc=audioCtx.createBufferSource(); spinNoiseSrc.buffer=buf; spinNoiseSrc.loop=true;
+      const biquad=audioCtx.createBiquadFilter(); biquad.type='lowpass'; biquad.frequency.value=1800;
+      spinGain=audioCtx.createGain(); spinGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+      spinGain.gain.exponentialRampToValueAtTime(0.06, audioCtx.currentTime + 0.2);
+      spinNoiseSrc.connect(biquad).connect(spinGain).connect(audioCtx.destination);
+      spinNoiseSrc.start();
+    }
+    function stopSpinNoise(){
+      if(spinGain){ try{ spinGain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime+0.15);}catch(e){} }
+      if(spinNoiseSrc){
+        setTimeout(()=>{ try{spinNoiseSrc.stop();}catch(e){} try{spinNoiseSrc.disconnect();}catch(e){} spinNoiseSrc=null; },180);
+      }
+    }
+    function playDing(){
+      ensureAudio();
+      const o1=audioCtx.createOscillator(), g1=audioCtx.createGain();
+      o1.type='sine'; o1.frequency.setValueAtTime(880, audioCtx.currentTime);
+      g1.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+      g1.gain.exponentialRampToValueAtTime(0.06, audioCtx.currentTime+0.01);
+      g1.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime+0.25);
+      o1.connect(g1).connect(audioCtx.destination); o1.start(); o1.stop(audioCtx.currentTime+0.3);
+
+      const o2=audioCtx.createOscillator(), g2=audioCtx.createGain();
+      o2.type='triangle'; o2.frequency.setValueAtTime(1320, audioCtx.currentTime+0.02);
+      g2.gain.setValueAtTime(0.0001, audioCtx.currentTime+0.02);
+      g2.gain.exponentialRampToValueAtTime(0.05, audioCtx.currentTime+0.05);
+      g2.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime+0.25);
+      o2.connect(g2).connect(audioCtx.destination); o2.start(audioCtx.currentTime+0.02); o2.stop(audioCtx.currentTime+0.3);
+    }
+
+    spinBtn.addEventListener('click', ()=>{
+      if(spinning) return;
+      angularVelocity = 0.45 + Math.random()*0.15;
+      friction       = 0.015 + Math.random()*0.005;
+      spinning=true;
+      winnerEl.textContent=''; winnerEl.style.animation='none'; winnerEl.style.opacity=0;
+      plus1.disabled=plus5.disabled=minus1.disabled=true;
+      playSpinNoise();
+      requestAnimationFrame(animate);
+    });
+
+    /* ========= المؤقت السحري (كما هو) ========= */
+    const timerOverlay = document.getElementById('timerOverlay');
+    const openTimerBtn = document.getElementById('openTimer');
+    const timerStartBtn = document.getElementById('timerStart');
+    const timerStopBtn  = document.getElementById('timerStop');
+    const timerCloseBtn = document.getElementById('timerClose');
+    const timerText = document.getElementById('timerText');
+    const timerDone = document.getElementById('timerDone');
+    const timerProgress = document.getElementById('timerProgress');
+
+    const R = 150; const C = 2 * Math.PI * R;
+    timerProgress.setAttribute('stroke-dasharray', C);
+    timerProgress.setAttribute('stroke-dashoffset', 0);
+
+    let timerDurationMs = 30000;
+    let startTime = null;
+    let remainingMs = timerDurationMs;
+    let timerRAF = null;
+    let timerRunning = false;
+
+    function formatMMSS(ms){
+      const total = Math.max(0, Math.ceil(ms/1000));
+      const m = Math.floor(total/60);
+      const s = total % 60;
+      return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    }
+
+    function openTimer(){ timerOverlay.classList.add('open'); resetTimer(timerDurationMs); }
+    function closeTimer(){ timerOverlay.classList.remove('open'); stopTimer(true); }
+    openTimerBtn.addEventListener('click', openTimer);
+    timerCloseBtn.addEventListener('click', closeTimer);
+
+    function resetTimer(ms){
+      remainingMs = ms; startTime = null; timerRunning = false;
+      cancelAnimationFrame(timerRAF);
+      timerText.textContent = formatMMSS(remainingMs);
+      timerDone.textContent = '';
+      timerProgress.setAttribute('stroke-dashoffset', 0);
+    }
+
+    function startTimer(){
+      if(timerRunning) return;
+      timerRunning = true;
+      timerDone.textContent = '';
+      startTime = performance.now();
+      const initialRemaining = remainingMs;
+
+      function tick(now){
+        const elapsed = now - startTime;
+        remainingMs = Math.max(0, initialRemaining - elapsed);
+        timerText.textContent = formatMMSS(remainingMs);
+
+        const ratio = remainingMs / timerDurationMs;
+        const offset = C * (1 - ratio);
+        timerProgress.setAttribute('stroke-dashoffset', offset);
+
+        if(remainingMs <= 0){
+          timerRunning = false;
+          timerDone.textContent = '⏰ انتهى الوقت!';
+          playTimerBeep();
+          return;
+        }
+        timerRAF = requestAnimationFrame(tick);
+      }
+      timerRAF = requestAnimationFrame(tick);
+    }
+    function stopTimer(reset=false){
+      timerRunning = false;
+      cancelAnimationFrame(timerRAF);
+      if(reset){ resetTimer(timerDurationMs); }
+    }
+    timerStartBtn.addEventListener('click', startTimer);
+    timerStopBtn.addEventListener('click', ()=> stopTimer(true));
+    document.querySelectorAll('.preset').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const sec = parseInt(btn.getAttribute('data-sec'),10);
+        timerDurationMs = sec * 1000;
+        resetTimer(timerDurationMs);
+      });
+    });
+
+    function playTimerBeep(){
+      ensureAudio();
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(920, audioCtx.currentTime);
+      g.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.08, audioCtx.currentTime + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.35);
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.38);
+    }
+
+    /* ========= دائرة التحدي ========= */
+    const openChallengeBtn = document.getElementById('openChallenge');
+    const challengeOverlay = document.getElementById('challengeOverlay');
+    const closeChallengeBtn = document.getElementById('closeChallenge');
+    const startChallengeBtn = document.getElementById('startChallenge');
+    const modeSelect = document.getElementById('modeSelect');
+    const timeSelect = document.getElementById('timeSelect');
+    const questionSelect = document.getElementById('questionSelect');
+    const p1Select = document.getElementById('p1Select');
+    const p2Select = document.getElementById('p2Select');
+    const p2Wrap  = document.getElementById('p2Wrap');
+
+    const runner1 = document.getElementById('runner1');
+    const runner2 = document.getElementById('runner2');
+    const runner1Img = document.getElementById('runner1Img');
+    const runner2Img = document.getElementById('runner2Img');
+    const name1El = document.getElementById('name1');
+    const name2El = document.getElementById('name2');
+
+    const p1Plus = document.getElementById('p1Plus');
+    const p2Plus = document.getElementById('p2Plus');
+    const timerLbl = document.getElementById('challengeTimer');
+    const winPopup = document.getElementById('winPopup');
+    const winnerNameEl = document.getElementById('winnerName');
+    const endChallengeBtn = document.getElementById('endChallenge');
+    const newChallengeBtn = document.getElementById('newChallenge');
+
+    let p1Score=0, p2Score=0, need=5, tLeft=0, tInt=null, running=false;
+    let p1Id=null, p2Id=null;
+
+    function populateChallengeSelects(){
+      // يعرض أسماء الصف الحالي فقط
+      const list=DB[currentClass];
+      p1Select.innerHTML=''; p2Select.innerHTML='';
+      list.forEach(s=>{
+        const opt1=document.createElement('option');
+        opt1.value=s.id; opt1.textContent=s.name;
+        p1Select.appendChild(opt1);
+        const opt2=opt1.cloneNode(true);
+        p2Select.appendChild(opt2);
+      });
+    }
+
+    openChallengeBtn.addEventListener('click', ()=>{
+      populateChallengeSelects();
+      challengeOverlay.classList.add('open');
+      toggleModeUI();
+      resetChallengeUI();
+    });
+    closeChallengeBtn.addEventListener('click', ()=>{
+      stopChallenge();
+      challengeOverlay.classList.remove('open');
+    });
+
+    modeSelect.addEventListener('change', toggleModeUI);
+    function toggleModeUI(){
+      const isSingle = modeSelect.value==='single';
+      p2Wrap.classList.toggle('hide', isSingle);
+      p2Plus.classList.toggle('hide', isSingle);
+    }
+
+    function resetChallengeUI(){
+      p1Score=0; p2Score=0;
+      need=parseInt(questionSelect.value,10) || 5;
+      runner1.style.display='none';
+      runner2.style.display='none';
+      name1El.textContent=''; name2El.textContent='';
+      winPopup.classList.remove('open');
+      timerLbl.textContent='00:00';
+      moveRunner(runner1, 0); moveRunner(runner2, 0);
+    }
+
+    startChallengeBtn.addEventListener('click', ()=>{
+      need=parseInt(questionSelect.value,10) || 5;
+      tLeft=parseInt(timeSelect.value,10) || 120;
+      p1Id=p1Select.value;
+      p2Id=p2Select.value;
+
+      if(!p1Id){ alert('اختر المتسابق 1'); return; }
+      if(modeSelect.value==='dual' && (!p2Id || p2Id===p1Id)){ alert('اختر متسابق 2 مختلف'); return; }
+
+      const student1 = DB[currentClass].find(s=>s.id===p1Id);
+      const student2 = DB[currentClass].find(s=>s.id===p2Id);
+
+      runner1Img.src = (student1 && student1.image) || DEFAULT_AVATAR;
+      name1El.textContent = (student1 && student1.name) || '';
+      runner1.style.display='block';
+
+      if(modeSelect.value==='dual'){
+        runner2Img.src = (student2 && student2.image) || DEFAULT_AVATAR;
+        name2El.textContent = (student2 && student2.name) || '';
+        runner2.style.display='block';
+      }else{
+        runner2.style.display='none'; name2El.textContent='';
+      }
+
+      p1Score=0; p2Score=0;
+      moveRunner(runner1,0); moveRunner(runner2,0);
+      running=true;
+      updateChallengeTimer();
+      clearInterval(tInt);
+      tInt=setInterval(()=>{
+        tLeft--; updateChallengeTimer();
+        if(tLeft<=0){ finishChallenge(null, true); }
+      },1000);
+    });
+
+    p1Plus.addEventListener('click', ()=>addPoint(1));
+    p2Plus.addEventListener('click', ()=>addPoint(2));
+
+    function updateChallengeTimer(){
+      const m = String(Math.floor(tLeft/60)).padStart(2,'0');
+      const s = String(tLeft%60).padStart(2,'0');
+      timerLbl.textContent=`${m}:${s}`;
+    }
+
+    function moveRunner(node, step){
+      // خط من 6% إلى 90% => خمس خطوات (0..5)
+      const start=6, end=90;
+      const pos = start + (end-start) * (step/5);
+      node.style.left = pos+'%';
+    }
+
+    function addPoint(player){
+      if(!running) return;
+      if(player===1){
+        p1Score=Math.min(need, p1Score+1);
+        moveRunner(runner1, Math.min(5,p1Score));
+        if(p1Score>=need){ finishChallenge(p1Id,false); }
+      }else{
+        if(modeSelect.value==='single') return;
+        p2Score=Math.min(need, p2Score+1);
+        moveRunner(runner2, Math.min(5,p2Score));
+        if(p2Score>=need){ finishChallenge(p2Id,false); }
+      }
+    }
+
+    function playWinSound(){
+      ensureAudio();
+      const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+      o.type='triangle';
+      const now=audioCtx.currentTime;
+      o.frequency.setValueAtTime(660, now);
+      o.frequency.linearRampToValueAtTime(990, now+0.25);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(0.08, now+0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, now+0.5);
+      o.connect(g).connect(audioCtx.destination);
+      o.start(now); o.stop(now+0.55);
+    }
+
+    function finishChallenge(winnerId, timeUp){
+      if(!running) return;
+      running=false;
+      clearInterval(tInt);
+
+      let winnerName='';
+      if(!timeUp && winnerId){
+        // زِد وسام ⭐ للطالب الفائز داخل الصف الحالي فقط
+        const list=DB[currentClass];
+        const idx=list.findIndex(s=>s.id===winnerId);
+        if(idx>-1){
+          list[idx].medals = (list[idx].medals||0)+1;
+          winnerName = list[idx].name;
+          saveData();
+          renderAll();
+          playWinSound();
+        }
+      }else{
+        winnerName = 'لا أحد (انتهى الوقت ⏰)';
+      }
+
+      if(winnerName){
+        winnerNameEl.textContent = winnerName;
+      }else{
+        winnerNameEl.textContent = timeUp ? 'لا أحد' : 'الفائز';
+      }
+      winPopup.classList.add('open');
+    }
+
+    endChallengeBtn.addEventListener('click', ()=>{
+      winPopup.classList.remove('open');
+      challengeOverlay.classList.remove('open');
+      stopChallenge();
+    });
+    newChallengeBtn.addEventListener('click', ()=>{
+      winPopup.classList.remove('open');
+      resetChallengeUI();
+    });
+
+    function stopChallenge(){
+      running=false; clearInterval(tInt);
+      resetChallengeUI();
+    }
+
+  </script>
+</body>
+</html>
